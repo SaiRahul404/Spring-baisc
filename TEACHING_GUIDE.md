@@ -1,14 +1,16 @@
-# Teaching Guide: Spring IoC Demo Project
+# Teaching Guide: Spring IoC and Dependency Injection Demo Project
 
-A comprehensive guide for educators on how to explain Spring IoC concepts to students using this demo project.
+A comprehensive guide for educators on how to explain Spring IoC and Dependency Injection concepts to students using this demo project.
 
 ## 🎯 Learning Objectives
 
 By the end of this session, students should understand:
 - What is Inversion of Control (IoC)
 - How Spring IoC container works
-- Component scanning and dependency injection
-- The benefits of using Spring framework
+- Component scanning and bean registration
+- What is Dependency Injection (DI)
+- Three types of dependency injection: Constructor, Setter, and Field
+- The benefits of using Spring framework for managing dependencies
 
 ## 📚 Prerequisites Knowledge
 
@@ -211,22 +213,291 @@ Ask students to:
 2. Run and observe the failure
 3. Explain why component scanning couldn't find the classes
 
-## 🎪 Advanced Concepts (For Later Sessions)
+---
 
-After students grasp the basics, you can extend with:
+## 🧩 PART 2: Advanced Session - Dependency Injection in Action
 
-### Session 2: Dependency Injection
-- Constructor injection
-- Field injection  
-- Autowiring
+*This should be taught as a separate session after students have mastered the IoC basics above*
+
+### **Step 8: Introduce the Dependency Problem (10 minutes)**
+
+**Explain the scenario:** "Now our vehicles need engines to work. How do we handle this dependency?"
+
+**Traditional problematic approach:**
+```java
+public class Car implements Vehicle {
+    private Engine engine = new PetrolEngine(); // Hard-coded dependency!
+    
+    public void drive() {
+        engine.start();
+        System.out.println("Driving a Car 🚗");
+        engine.stop();
+    }
+}
+```
+
+**Problems with this approach:**
+- Tight coupling to PetrolEngine
+- Can't easily test with mock engines  
+- Hard to change engine types
+- Violates dependency inversion principle
+
+### **Step 9: Show the Engine Interface (5 minutes)**
+
+**File to show:** `src/main/java/com/example/Engine.java`
+
+```java
+public interface Engine {
+    void start();
+    void stop();
+    String getType();
+}
+```
+
+**Key Teaching Points:**
+- Abstraction for all engine types
+- Vehicles should depend on this interface, not concrete engines
+- Enables polymorphism and flexibility
+
+### **Step 10: Engine Implementations (10 minutes)**
+
+**Files to show:**
+1. `src/main/java/com/example/PetrolEngine.java`
+2. `src/main/java/com/example/ElectricEngine.java`
+
+```java
+@Component  // ← Spring will manage these engines
+public class PetrolEngine implements Engine {
+    @Override
+    public void start() {
+        System.out.println("Petrol Engine starting... Vroom! 🔥");
+    }
+    // ... other methods
+}
+```
+
+**Key Teaching Points:**
+- Both are Spring-managed beans (`@Component`)
+- Different implementations of the same interface
+- Spring will have both engines available in the container
+
+### **Step 11: Constructor Injection (Car Example) - 15 minutes**
+
+**File to show:** `src/main/java/com/example/Car.java`
+
+```java
+@Component
+public class Car implements Vehicle {
+    private final Engine engine;
+
+    // Constructor Injection (Recommended approach)
+    @Autowired
+    public Car(@Qualifier("petrolEngine") Engine engine) {
+        this.engine = engine;
+        System.out.println("Car created with " + engine.getType() + " via Constructor Injection");
+    }
+
+    @Override
+    public void drive() {
+        engine.start();
+        System.out.println("Driving a Car 🚗");
+        engine.stop();
+    }
+}
+```
+
+**Key Teaching Points:**
+- **@Autowired:** Tells Spring to inject a dependency
+- **@Qualifier:** Specifies which engine implementation to use
+- **final field:** Ensures dependency is immutable after injection
+- **Constructor injection is recommended** for mandatory dependencies
+
+**Benefits of Constructor Injection:**
+- Ensures dependencies are provided at object creation
+- Supports final fields (immutability)
+- Makes testing easier
+- Fails fast if dependencies are missing
+
+### **Step 12: Setter Injection (Bike Example) - 15 minutes**
+
+**File to show:** `src/main/java/com/example/Bike.java`
+
+```java
+@Component
+public class Bike implements Vehicle {
+    private Engine engine;
+
+    // Setter Injection
+    @Autowired
+    @Qualifier("electricEngine")
+    public void setEngine(Engine engine) {
+        this.engine = engine;
+        System.out.println("Bike configured with " + engine.getType() + " via Setter Injection");
+    }
+
+    @Override
+    public void drive() {
+        if (engine != null) {
+            engine.start();
+            System.out.println("Riding a Bike 🏍️");
+            engine.stop();
+        }
+    }
+}
+```
+
+**Key Teaching Points:**
+- **Setter injection:** Dependency injected via setter method
+- **Optional dependencies:** Can check for null
+- **Flexible:** Dependencies can be changed after object creation
+- **@Qualifier on method:** Specifies which implementation to inject
+
+**When to use Setter Injection:**
+- Optional dependencies
+- Dependencies that might change during object lifetime
+- Circular dependencies (though these should be avoided)
+
+### **Step 13: Field Injection (Truck Example) - 15 minutes**
+
+**File to show:** `src/main/java/com/example/Truck.java`
+
+```java
+@Component
+public class Truck implements Vehicle {
+    // Field Injection (Less recommended but commonly used)
+    @Autowired
+    @Qualifier("petrolEngine")
+    private Engine engine;
+
+    @Override
+    public void drive() {
+        System.out.println("Truck configured with " + engine.getType() + " via Field Injection");
+        engine.start();
+        System.out.println("Driving a heavy Truck 🚛");
+        engine.stop();
+    }
+}
+```
+
+**Key Teaching Points:**
+- **Field injection:** Direct injection into the field
+- **No constructor or setter needed**
+- **@Qualifier on field:** Specifies implementation
+- **Simple syntax** but has drawbacks
+
+**Problems with Field Injection:**
+- Makes testing harder (can't easily mock dependencies)
+- Breaks encapsulation
+- Can't use final fields
+- Hidden dependencies (not visible in constructor/method signature)
+
+### **Step 14: Complete Demo Run (15 minutes)**
+
+**Run the enhanced application:**
+```bash
+mvn compile exec:java -Dexec.mainClass="com.example.MainApp"
+```
+
+**Expected Output:**
+```
+=== Spring IoC and Dependency Injection Demo ===
+
+Car created with Petrol Engine via Constructor Injection
+
+1. Constructor Injection Example:
+----------------------------------
+Petrol Engine starting... Vroom! 🔥
+Driving a Car 🚗
+Petrol Engine stopping...
+
+2. Setter Injection Example:
+-----------------------------
+Bike configured with Electric Engine via Setter Injection
+Electric Engine starting... Silent! ⚡
+Riding a Bike 🏍️
+Electric Engine stopping silently...
+
+3. Field Injection Example:
+----------------------------
+Truck configured with Petrol Engine via Field Injection
+Petrol Engine starting... Vroom! 🔥
+Driving a heavy Truck 🚛
+Petrol Engine stopping...
+
+4. Demonstrating Dependency Injection Benefits:
+-----------------------------------------------
+✅ Objects are loosely coupled
+✅ Dependencies are managed by Spring
+✅ Easy to test and change implementations
+✅ No need to manually create Engine objects
+
+5. Direct Bean Access:
+----------------------
+Available engines in container:
+- Petrol Engine
+- Electric Engine
+```
+
+### **Step 15: Behind the Scenes - DI Magic (20 minutes)**
+
+**Draw the complete flow:**
+
+```
+1. Spring starts up
+2. Scans for @Component classes
+3. Finds: Car, Bike, Truck, PetrolEngine, ElectricEngine
+4. Creates dependency graph:
+   - Car needs PetrolEngine (via @Qualifier)
+   - Bike needs ElectricEngine (via @Qualifier)  
+   - Truck needs PetrolEngine (via @Qualifier)
+5. Creates engines first (no dependencies)
+6. Creates vehicles and injects engines
+7. All objects ready in container
+8. When we call getBean(), returns fully configured objects
+```
+
+## 🔄 Dependency Injection Comparison Table
+
+| Injection Type | Syntax | Use Case | Pros | Cons |
+|---------------|--------|----------|------|------|
+| **Constructor** | `@Autowired` on constructor | Mandatory dependencies | Immutable, fail-fast, testable | Verbose for many dependencies |
+| **Setter** | `@Autowired` on setter | Optional dependencies | Flexible, optional deps | Mutable, can be null |
+| **Field** | `@Autowired` on field | Simple cases | Concise, clean | Hard to test, breaks encapsulation |
+
+## 🧪 Advanced Hands-on Exercises
+
+### Exercise 4: Create Service Dependencies (20 minutes)
+Ask students to:
+1. Create a `FuelService` interface and `PetrolStation` implementation
+2. Inject `FuelService` into `PetrolEngine`
+3. Show multi-level dependency injection
+
+### Exercise 5: Multiple Implementations (15 minutes)
+1. Create `DieselEngine` class
+2. Update Car to use DieselEngine instead
+3. Demonstrate @Qualifier usage
+
+### Exercise 6: Test the Power of DI (15 minutes)
+1. Change Car's @Qualifier from "petrolEngine" to "electricEngine"
+2. Run and see how easily the dependency changes
+3. Discuss the flexibility this provides
+
+## 🎪 Next Advanced Concepts (For Future Sessions)
 
 ### Session 3: Bean Scopes and Lifecycle
-- Singleton vs Prototype
-- Bean creation and destruction
+- Singleton vs Prototype scopes
+- Bean initialization and destruction
+- Custom bean lifecycle methods
 
-### Session 4: Configuration Methods
+### Session 4: Advanced Configuration
 - Java-based configuration with `@Bean`
 - Properties and externalized configuration
+- Profiles and conditional beans
+
+### Session 5: Testing with Spring
+- @MockBean for testing
+- Integration testing with Spring context
+- Mocking dependencies
 
 ## 💡 Teaching Tips
 
